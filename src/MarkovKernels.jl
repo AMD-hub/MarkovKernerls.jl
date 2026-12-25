@@ -1,0 +1,63 @@
+"""
+    MarkovKernels
+
+Markov kernels on top of Distributions.jl: a kernel returns the conditional law of
+the next state as a distribution, and `ForwardLaw` samples states and trajectories.
+"""
+module MarkovKernels
+
+using Distributions
+using Distributions: @check_args, cdf_int, ccdf_int, logcdf_int, logccdf_int
+using LinearAlgebra: Symmetric, cholesky, issuccess, dot
+using Logging: NullLogger, with_logger
+using Printf: @sprintf
+using Random: AbstractRNG, default_rng
+using StatsBase: CoefTable
+
+# every function we add methods to is imported here, once
+import Base: minimum, maximum, rand
+import Distributions: _rand!, sampler, params, partype, rate,
+    pdf, logpdf, cdf, ccdf, logcdf, logccdf,
+    quantile, cquantile, invlogcdf, invlogccdf,
+    mean, var, skewness, kurtosis, entropy, mode, modes, mgf, cgf, cf,
+    fit, fit_mle, loglikelihood
+import StatsAPI: aic, aicc, bic, coef, coefnames, coeftable, confint, dof, nobs,
+    stderror, vcov
+
+export AbstractMarkovKernel, AbstractExactMarkovKernel,
+    transition, transition_pdf, transition_logpdf,
+    ForwardLaw,
+    # estimation (`fit_mle` needs `using Optim`)
+    fit, fit_mle, loglikelihood, profile_interval,
+    # inference on a fitted model
+    fit_summary, FitSummary, coef, coefnames, coeftable, confint, stderror, vcov,
+    aic, aicc, bic, dof, nobs,
+    # model checking
+    pit, pit_test, mean_reversion_test,
+    # models
+    BrownianMotion, GeometricBrownianMotion, OrnsteinUhlenbeck, CIR,
+    PoissonCountingProcess, FiniteStateMarkovChain,
+    transition_matrix, nstates, transition_probabilities,
+    # distributions used as transition laws
+    ShiftedPoisson, ScaledNoncentralChisq
+
+include("utils.jl")
+include("common.jl")
+include("transition.jl")
+include("forwardlaw.jl")
+include("estimation.jl")
+include("diagnostics.jl")
+
+include("distributions/shiftedpoisson.jl")
+include("distributions/scalednoncentralchisq.jl")
+
+include("models/diffusion/geometric_brownian_motion.jl")
+include("models/diffusion/ornstein_uhlenbeck.jl")
+include("models/diffusion/brownian_motion.jl")
+include("models/diffusion/cir.jl")
+include("models/discrete/poisson_counting_process.jl")
+include("models/discrete/finite_state_markov_chain.jl")
+
+include("inference.jl")      # last: it has a method specific to the finite-state chain
+
+end # module

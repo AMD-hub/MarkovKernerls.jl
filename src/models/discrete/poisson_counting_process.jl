@@ -1,0 +1,45 @@
+@doc raw"""
+    PoissonCountingProcess(rate; dt=1.0)
+
+Poisson counting process with intensity `rate`, observed every `dt`. Increments are
+independent and stationary, so the exact `s`-step law is
+
+```math
+N_{t+s} \mid N_t = n \sim n + \mathrm{Poisson}(\lambda s \Delta t)
+```
+
+returned as `ShiftedPoisson(n, rate * dt * s)`.
+"""
+struct PoissonCountingProcess{T<:Real} <: AbstractExactMarkovKernel{Univariate,Discrete}
+    rate::T
+    dt::T
+
+    PoissonCountingProcess{T}(rate, dt) where {T<:Real} = new{T}(rate, dt)
+end
+
+function PoissonCountingProcess(rate::Real; dt::Real=1.0, check_args::Bool=true)
+    @check_args(PoissonCountingProcess,
+        (rate, isfinite(rate) && rate >= 0),
+        (dt, isfinite(dt) && dt > 0),
+    )
+    p = promote(float(rate), float(dt))
+    return PoissonCountingProcess{eltype(p)}(p...)
+end
+
+params(k::PoissonCountingProcess) = (k.rate, k.dt)
+partype(::PoissonCountingProcess{T}) where {T} = T
+
+# a negative state is rejected by `ShiftedPoisson` itself (DomainError)
+function transition(k::PoissonCountingProcess, t::Integer, x::Integer, s::Integer)
+    _checkhorizon(s)
+    return ShiftedPoisson(x, k.rate * k.dt * s)
+end
+
+# ---- estimation ---------------------------------------------------------------
+paramspec(::Type{<:PoissonCountingProcess}) = (rate=:positive,)
+rebuild(k::PoissonCountingProcess, p) = PoissonCountingProcess(p.rate; dt=k.dt)
+
+function initial_model(::Type{<:PoissonCountingProcess}, paths; dt::Real=1.0)
+    jumps = _following(paths) .- _previous(paths)
+    return PoissonCountingProcess(max(sum(jumps), 0.5) / (length(jumps) * dt); dt)
+end
