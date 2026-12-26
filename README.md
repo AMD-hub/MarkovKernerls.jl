@@ -92,6 +92,8 @@ See `examples/check_model.jl`.
 | `GeometricBrownianMotion` | positive | LogNormal |
 | `OrnsteinUhlenbeck` | real | Normal |
 | `CIR` | nonnegative | scaled noncentral chi-squared |
+| `ThreeHalves` | positive | inverse scaled noncentral chi-squared |
+| `RadialOrnsteinUhlenbeck` | nonnegative | scaled noncentral chi |
 | `PoissonCountingProcess` | count | shifted Poisson |
 | `FiniteStateMarkovChain` | `1:m` | Categorical |
 

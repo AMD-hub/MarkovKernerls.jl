@@ -36,10 +36,12 @@ export AbstractMarkovKernel, AbstractExactMarkovKernel,
     pit, pit_test, PITTest, mean_reversion_test,
     # models
     BrownianMotion, GeometricBrownianMotion, OrnsteinUhlenbeck, CIR,
+    ThreeHalves, RadialOrnsteinUhlenbeck,
     PoissonCountingProcess, FiniteStateMarkovChain,
     transition_matrix, nstates, transition_probabilities,
     # distributions used as transition laws
-    ShiftedPoisson, ScaledNoncentralChisq
+    ShiftedPoisson, ScaledNoncentralChisq, InverseScaledNoncentralChisq,
+    ScaledNoncentralChi
 
 include("utils.jl")
 include("common.jl")
@@ -50,11 +52,15 @@ include("diagnostics.jl")
 
 include("distributions/shiftedpoisson.jl")
 include("distributions/scalednoncentralchisq.jl")
+include("distributions/inversescalednoncentralchisq.jl")
+include("distributions/scalednoncentralchi.jl")
 
 include("models/diffusion/geometric_brownian_motion.jl")
 include("models/diffusion/ornstein_uhlenbeck.jl")
 include("models/diffusion/brownian_motion.jl")
 include("models/diffusion/cir.jl")
+include("models/diffusion/three_halves.jl")
+include("models/diffusion/radial_ornstein_uhlenbeck.jl")
 include("models/discrete/poisson_counting_process.jl")
 include("models/discrete/finite_state_markov_chain.jl")
 

@@ -7,6 +7,8 @@ BrownianMotion
 GeometricBrownianMotion
 OrnsteinUhlenbeck
 CIR
+ThreeHalves
+RadialOrnsteinUhlenbeck
 ```
 
 ## Discrete state

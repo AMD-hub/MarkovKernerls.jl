@@ -7,6 +7,8 @@ report(x) = repr(MIME"text/plain"(), x)
         @test params(GeometricBrownianMotion()) == (0.0, 1.0, 1.0)
         @test params(OrnsteinUhlenbeck()) == (1.0, 0.0, 1.0, 1.0)
         @test params(CIR()) == (1.0, 1.0, 1.0, 1.0)
+        @test params(ThreeHalves()) == (1.0, 1.0, 1.0, 1.0)
+        @test params(RadialOrnsteinUhlenbeck()) == (1.0, 1.0, 1.0, 1.0)
         @test params(PoissonCountingProcess()) == (1.0, 1.0)
         @test params(CIR(; theta=0.04, dt=0.25)) == (1.0, 0.04, 1.0, 0.25)
     end
@@ -27,7 +29,8 @@ report(x) = repr(MIME"text/plain"(), x)
 
         # the single line is the constructor call
         for kernel in (BrownianMotion(), GeometricBrownianMotion(0.1, 0.2; dt=0.5),
-                       OrnsteinUhlenbeck(), k, PoissonCountingProcess(3.0))
+                       OrnsteinUhlenbeck(), k, PoissonCountingProcess(3.0),
+                       ThreeHalves(), RadialOrnsteinUhlenbeck(1.0, 0.5, 0.2; dt=0.5))
             @test eval(Meta.parse(repr(kernel))) === kernel
         end
     end
