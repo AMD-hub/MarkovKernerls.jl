@@ -1,4 +1,5 @@
 @doc raw"""
+    PoissonCountingProcess(; rate=1.0, dt=1.0)
     PoissonCountingProcess(rate; dt=1.0)
 
 Poisson counting process with intensity `rate`, observed every `dt`. Increments are
@@ -25,6 +26,9 @@ function PoissonCountingProcess(rate::Real; dt::Real=1.0, check_args::Bool=true)
     p = promote(float(rate), float(dt))
     return PoissonCountingProcess{eltype(p)}(p...)
 end
+
+PoissonCountingProcess(; rate::Real=1.0, kwargs...) =
+    PoissonCountingProcess(rate; kwargs...)
 
 params(k::PoissonCountingProcess) = (k.rate, k.dt)
 partype(::PoissonCountingProcess{T}) where {T} = T

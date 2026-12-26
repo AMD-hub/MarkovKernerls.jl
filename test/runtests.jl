@@ -24,6 +24,7 @@ const tests = [
     "estimation",
     "diagnostics",
     "inference",
+    "show",
 ]
 
 @testset "MarkovKernels" begin

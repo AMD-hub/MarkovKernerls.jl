@@ -1,4 +1,5 @@
 @doc raw"""
+    OrnsteinUhlenbeck(; kappa=1.0, theta=0.0, sigma=1.0, dt=1.0)
     OrnsteinUhlenbeck(kappa, theta, sigma; dt=1.0)
 
 Mean-reverting diffusion `dX = kappa*(theta - X)*dt + sigma*dW`, observed every `dt`.
@@ -34,6 +35,9 @@ function OrnsteinUhlenbeck(kappa::Real, theta::Real, sigma::Real;
     p = promote(float(kappa), float(theta), float(sigma), float(dt))
     return OrnsteinUhlenbeck{eltype(p)}(p...)
 end
+
+OrnsteinUhlenbeck(; kappa::Real=1.0, theta::Real=0.0, sigma::Real=1.0, kwargs...) =
+    OrnsteinUhlenbeck(kappa, theta, sigma; kwargs...)
 
 params(k::OrnsteinUhlenbeck) = (k.kappa, k.theta, k.sigma, k.dt)
 partype(::OrnsteinUhlenbeck{T}) where {T} = T
