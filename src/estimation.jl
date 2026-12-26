@@ -165,6 +165,20 @@ function _datastart(kernel::AbstractMarkovKernel, data::_Gapped)
     return _gappedstart(T, data; dt=kernel.dt)
 end
 
+# ---- closed-form estimates -------------------------------------------------------
+# A model whose maximum likelihood estimator has a formula adds a method of
+# `_closedform(kernel, data, fixed)`, in its own file. It returns the estimate, or
+# `nothing` when the formula does not cover the case: the optimiser then takes over.
+_closedform(kernel::AbstractMarkovKernel, data, fixed) = nothing
+
+# the observed transitions: from `x[i]` to `y[i]` in `s[i]` time steps
+_observed(paths) = (_previous(paths), _following(paths),
+                    ones(Int, max(size(paths, 1) - 1, 0) * size(paths, 2)))
+_observed(data::_Gapped) = (_previous(data.paths), _following(data.paths),
+                            repeat(Int.(diff(data.times)), size(data.paths, 2)))
+
+_positive(v) = isfinite(v) && v > 0
+
 # ---- optimisation ----------------------------------------------------------------
 # the real method lives in ext/MarkovKernelsOptimExt.jl
 _minimize(f, q0, optimizer) =
@@ -210,13 +224,18 @@ end
     fit_mle(initial_kernel, paths; fixed=(;), optimizer=nothing)
 
 Maximum likelihood fit of a Markov kernel, conditional on the first observation of each
-path. Returns the fitted kernel. Requires `using Optim`.
+path. Returns the fitted kernel.
+
+`BrownianMotion`, `GeometricBrownianMotion`, `OrnsteinUhlenbeck`,
+`PoissonCountingProcess` and `FiniteStateMarkovChain` are estimated by their closed-form
+formulas. Everything else is optimised numerically and requires `using Optim`.
 
 - `K`: a kernel type such as `CIR`. The starting point is chosen from the data.
   Pass a kernel instead to choose the starting point yourself.
 - `paths`: one path (vector) or several (matrix, `(time, scenario)`), observed every `dt`.
 - `fixed`: parameters that are not estimated, e.g. `(kappa=1.5,)`.
-- `optimizer`: any `Optim` optimizer; the default is `NelderMead()` up to 4 free parameters
+- `optimizer`: any `Optim` optimizer. Giving one asks for a numerical fit even where there
+  is a formula. The default of a numerical fit is `NelderMead()` up to 4 free parameters
   and `BFGS()` above.
 
 If a fit started from a given kernel runs a parameter to the edge of its domain, the
@@ -238,7 +257,11 @@ end
 
 # `data` is anything `loglikelihood(kernel, data)` accepts
 function _fit_mle(init::AbstractMarkovKernel, data; fixed::NamedTuple, optimizer)
-    start = _with(init, fixed)
+    start = _with(init, fixed)                               # checks the names in `fixed`
+    if optimizer === nothing
+        exact = _closedform(start, data, fixed)
+        exact !== nothing && isfinite(loglikelihood(exact, data)) && return exact
+    end
     isfinite(loglikelihood(start, data)) ||
         throw(ArgumentError("the log-likelihood is not finite under the starting model: an " *
                             "observation is impossible, or has infinite density (CIR at 0)"))

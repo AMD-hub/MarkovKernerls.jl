@@ -63,3 +63,38 @@ function initial_model(::Type{<:OrnsteinUhlenbeck}, paths; dt::Real=1.0)
     theta = b < 0.999 ? a / (1 - b) : mean(x)
     return OrnsteinUhlenbeck(-log(clamp(b, 0.01, 0.999)) / dt, theta, sigma; dt)
 end
+
+# With one time `h` between all observations this is the linear regression
+# x' = theta + b (x - theta) + noise, where b = exp(-kappa h).
+function _closedform(k::OrnsteinUhlenbeck, data, fixed)
+    x, y, s = _observed(data)
+    !isempty(s) && allequal(s) || return nothing        # unequal gaps: no formula
+    h = first(s) * k.dt
+    # with sigma held, the noise variance depends on kappa: no formula
+    haskey(fixed, :sigma) && !haskey(fixed, :kappa) && return nothing
+
+    if haskey(fixed, :kappa)
+        b = exp(-fixed.kappa * h)
+        b < 1 || return nothing
+        theta = haskey(fixed, :theta) ? fixed.theta : mean(y .- b .* x) / (1 - b)
+    elseif haskey(fixed, :theta)
+        theta = fixed.theta
+        u = x .- theta
+        b = dot(u, y .- theta) / sum(abs2, u)
+    else
+        u = x .- mean(x)
+        b = dot(u, y .- mean(y)) / sum(abs2, u)
+        theta = (mean(y) - b * mean(x)) / (1 - b)
+    end
+    0 < b < 1 || return nothing                         # the data show no mean reversion
+
+    kappa = haskey(fixed, :kappa) ? fixed.kappa : -log(b) / h
+    sigma = if haskey(fixed, :sigma)
+        fixed.sigma
+    else
+        residual = mean(abs2.(y .- theta .- b .* (x .- theta)))
+        sqrt(residual * 2 * kappa / -expm1(-2 * kappa * h))
+    end
+    _positive(kappa) && isfinite(theta) && _positive(sigma) || return nothing
+    return OrnsteinUhlenbeck(kappa, theta, sigma; dt=k.dt)
+end

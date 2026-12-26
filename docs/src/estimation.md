@@ -7,7 +7,8 @@ first one,
 \hat\theta = \arg\max_{\theta} \sum_{i=1}^{n} \log p_\theta\left(x_i \mid x_{i-1};\ \Delta t\right).
 ```
 
-The optimisation is numerical for every model and needs Optim.jl:
+Some models have a formula for the maximum. For the others the optimisation is numerical
+and needs Optim.jl:
 
 ```julia
 using Distributions, MarkovKernels, Optim
@@ -19,6 +20,37 @@ params(model)                                   # (kappa, theta, sigma, dt)
 profile_interval(model, path, :kappa)           # 95 % interval
 fit_mle(CIR, path; dt=1/252, fixed=(kappa=1.5,))
 ```
+
+## Closed-form estimates
+
+These models need neither Optim.jl nor a starting point:
+
+| Model | Estimate | With unequal gaps |
+|:--|:--|:--|
+| `BrownianMotion` | mean squared increment per unit of time | formula |
+| `GeometricBrownianMotion` | mean and variance of the log returns | formula |
+| `PoissonCountingProcess` | events per unit of time | formula |
+| `OrnsteinUhlenbeck` | linear regression of ``x_{t+1}`` on ``x_t`` | numerical |
+| `FiniteStateMarkovChain` | proportions of the observed moves | numerical |
+
+For Ornstein-Uhlenbeck with time ``h`` between observations, the regression
+``x_{t+1} = a + b x_t + \varepsilon``, with mean squared residual ``s^2``, gives
+
+```math
+\hat\kappa = -\frac{\log b}{h}, \qquad
+\hat\theta = \frac{a}{1 - b}, \qquad
+\hat\sigma^2 = \frac{2 \hat\kappa s^2}{1 - b^2}.
+```
+
+The fit is numerical, and then needs Optim.jl, when the formula does not apply: the slope
+``b`` is outside ``(0, 1)`` because the data show no mean reversion, `sigma` is held
+`fixed` without `kappa`, or an estimate falls on the edge of its domain, such as a Poisson
+process without any event. Passing `optimizer` always gives a numerical fit. The refits made by a bootstrap can
+meet these cases even when the first fit did not, so load Optim.jl before `pit_test` or
+`fit_summary` with `nboot`.
+
+A move that was never observed gets probability exactly 0 in a fitted
+`FiniteStateMarkovChain`: data containing it then have log-likelihood `-Inf`.
 
 ## Observations with gaps
 

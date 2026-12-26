@@ -40,7 +40,9 @@ logpdf(ForwardLaw(cir, 0, obs[1], 1:252), obs)
 
 ## Fitting
 
-`fit_mle` fits any of the models by maximum likelihood. It needs Optim.jl
+`fit_mle` fits any of the models by maximum likelihood. `BrownianMotion`,
+`GeometricBrownianMotion`, `OrnsteinUhlenbeck`, `PoissonCountingProcess` and
+`FiniteStateMarkovChain` use closed-form formulas; the other models need Optim.jl
 (`Pkg.add("Optim")`).
 
 ```julia

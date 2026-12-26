@@ -42,3 +42,11 @@ function initial_model(::Type{<:BrownianMotion}, paths; dt::Real=1.0)
     steps = _following(paths) .- _previous(paths)
     return BrownianMotion(max(sqrt(mean(abs2, steps) / dt), 1e-8); dt)
 end
+
+# the mean squared increment per unit of time
+function _closedform(k::BrownianMotion, data, fixed)
+    isempty(fixed) || return nothing
+    x, y, s = _observed(data)
+    v = mean(abs2.(y .- x) ./ (s .* k.dt))
+    return _positive(v) ? BrownianMotion(sqrt(v); dt=k.dt) : nothing
+end

@@ -47,3 +47,13 @@ function initial_model(::Type{<:PoissonCountingProcess}, paths; dt::Real=1.0)
     jumps = _following(paths) .- _previous(paths)
     return PoissonCountingProcess(max(sum(jumps), 0.5) / (length(jumps) * dt); dt)
 end
+
+# the number of events per unit of time
+function _closedform(k::PoissonCountingProcess, data, fixed)
+    isempty(fixed) || return nothing
+    x, y, s = _observed(data)
+    all(>=(0), x) && all(>=(0), y .- x) || return nothing
+    rate = sum(y .- x) / (sum(s) * k.dt)
+    # with no event at all the estimate is 0, the edge of the domain
+    return _positive(rate) ? PoissonCountingProcess(rate; dt=k.dt) : nothing
+end

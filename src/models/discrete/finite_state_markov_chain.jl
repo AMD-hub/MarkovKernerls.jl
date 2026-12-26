@@ -89,3 +89,21 @@ function initial_model(::Type{FiniteStateMarkovChain}, paths::AbstractVecOrMat{<
         throw(ArgumentError("states must be in 1:$nstates"))
     return FiniteStateMarkovChain(fill(1 / nstates, nstates, nstates))
 end
+
+# each row of P is the observed proportions of the moves out of that state
+function _closedform(chain::FiniteStateMarkovChain, data, fixed)
+    x, y, s = _observed(data)
+    m = nstates(chain)
+    # with gaps, P enters through its powers: no formula
+    all(==(1), s) && eltype(x) <: Integer && all(in(1:m), x) && all(in(1:m), y) || return nothing
+    counts = zeros(m, m)
+    for i in eachindex(x, y)
+        counts[x[i], y[i]] += 1
+    end
+    P = copy(chain.P)                                   # a state never left keeps its row
+    for i in 1:m
+        n = sum(@view counts[i, :])
+        n > 0 && (P[i, :] = counts[i, :] ./ n)
+    end
+    return FiniteStateMarkovChain(P; check_args=false)
+end

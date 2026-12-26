@@ -28,6 +28,7 @@ const tests = [
     "models/finite_state_markov_chain",
     "models/continuous_time_markov_chain",
     "estimation",
+    "closedform",
     "diagnostics",
     "inference",
     "gaps",

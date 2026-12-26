@@ -49,3 +49,24 @@ function initial_model(::Type{<:GeometricBrownianMotion}, paths; dt::Real=1.0)
     sigma = max(sqrt(mean(abs2, returns .- mean(returns)) / dt), 1e-8)
     return GeometricBrownianMotion(mean(returns) / dt + sigma^2 / 2, sigma; dt)
 end
+
+# the log returns are Normal((mu - sigma^2/2) h, sigma^2 h), where h is the time elapsed
+function _closedform(k::GeometricBrownianMotion, data, fixed)
+    x, y, s = _observed(data)
+    all(>(0), x) && all(>(0), y) || return nothing
+    r, h = log.(y) .- log.(x), s .* k.dt
+
+    if haskey(fixed, :mu)
+        haskey(fixed, :sigma) && return nothing
+        # v = sigma^2 is the positive root of T v^2 + 4n v - 4S = 0
+        n, T = length(r), sum(h)
+        S = sum(abs2.(r .- fixed.mu .* h) ./ h)
+        v = 2S / (n + sqrt(n^2 + S * T))
+        return _positive(v) ? GeometricBrownianMotion(fixed.mu, sqrt(v); dt=k.dt) : nothing
+    end
+
+    drift = sum(r) / sum(h)                             # of the logarithm
+    v = haskey(fixed, :sigma) ? abs2(fixed.sigma) : mean(abs2.(r .- drift .* h) ./ h)
+    isfinite(drift) && _positive(v) || return nothing
+    return GeometricBrownianMotion(drift + v / 2, sqrt(v); dt=k.dt)
+end
