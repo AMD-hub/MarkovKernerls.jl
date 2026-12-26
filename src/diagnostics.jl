@@ -71,11 +71,33 @@ function _simulate_like(kernel, paths, rng)
 end
 
 """
+    PITTest
+
+Result of [`pit_test`](@ref): the tests `uniformity`, `dependence` and `clustering`, each a
+`(statistic, pvalue)` pair, with the `lags` and `nboot` used. Like a `NamedTuple` of the
+three tests, it can be indexed, iterated and read with `pairs`.
+"""
+struct PITTest
+    uniformity::@NamedTuple{statistic::Float64, pvalue::Float64}
+    dependence::@NamedTuple{statistic::Float64, pvalue::Float64}
+    clustering::@NamedTuple{statistic::Float64, pvalue::Float64}
+    lags::Int
+    nboot::Int
+end
+
+# the three tests behave as a collection; `lags` and `nboot` are settings
+Base.keys(::PITTest) = (:uniformity, :dependence, :clustering)
+Base.length(::PITTest) = 3
+Base.getindex(r::PITTest, i::Symbol) = i in keys(r) ? getfield(r, i) : throw(KeyError(i))
+Base.getindex(r::PITTest, i::Integer) = getfield(r, keys(r)[i])
+Base.iterate(r::PITTest, i::Int=1) = i > 3 ? nothing : (r[i], i + 1)
+
+"""
     pit_test(model, paths; lags=10, nboot=199, refit=true, fixed=(;),
              optimizer=nothing, rng=Random.default_rng())
 
 Test whether `model` describes `paths`, using the [`pit`](@ref) values `u`. Returns a
-`NamedTuple` of three tests, each with a `statistic` and a `pvalue`:
+[`PITTest`](@ref) with three tests, each with a `statistic` and a `pvalue`:
 
 - `uniformity`: Kolmogorov-Smirnov distance of `u` to `Uniform(0, 1)`;
 - `dependence`: Ljung-Box statistic of the normal scores of `u` (missed dynamics in the
@@ -124,7 +146,7 @@ function pit_test(model::AbstractMarkovKernel{Univariate}, paths::AbstractVecOrM
     end
 
     result(i) = (statistic=observed[i], pvalue=(1 + exceed[i]) / (1 + nboot))
-    return (uniformity=result(1), dependence=result(2), clustering=result(3))
+    return PITTest(result(1), result(2), result(3), lags, nboot)
 end
 
 # ---- mean reversion --------------------------------------------------------------------

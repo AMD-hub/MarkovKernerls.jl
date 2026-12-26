@@ -15,7 +15,7 @@ using Random: AbstractRNG, default_rng
 using StatsBase: CoefTable
 
 # every function we add methods to is imported here, once
-import Base: minimum, maximum, rand
+import Base: minimum, maximum, rand, show
 import Distributions: _rand!, sampler, params, partype, rate,
     pdf, logpdf, cdf, ccdf, logcdf, logccdf,
     quantile, cquantile, invlogcdf, invlogccdf,
@@ -33,7 +33,7 @@ export AbstractMarkovKernel, AbstractExactMarkovKernel,
     fit_summary, FitSummary, coef, coefnames, coeftable, confint, stderror, vcov,
     aic, aicc, bic, dof, nobs,
     # model checking
-    pit, pit_test, mean_reversion_test,
+    pit, pit_test, PITTest, mean_reversion_test,
     # models
     BrownianMotion, GeometricBrownianMotion, OrnsteinUhlenbeck, CIR,
     PoissonCountingProcess, FiniteStateMarkovChain,
@@ -59,5 +59,6 @@ include("models/discrete/poisson_counting_process.jl")
 include("models/discrete/finite_state_markov_chain.jl")
 
 include("inference.jl")      # last: it has a method specific to the finite-state chain
+include("show.jl")
 
 end # module

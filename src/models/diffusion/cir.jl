@@ -1,4 +1,5 @@
 @doc raw"""
+    CIR(; kappa=1.0, theta=1.0, sigma=1.0, dt=1.0)
     CIR(kappa, theta, sigma; dt=1.0)
 
 Cox-Ingersoll-Ross diffusion `dr = kappa*(theta - r)*dt + sigma*sqrt(r)*dW`,
@@ -33,6 +34,9 @@ function CIR(kappa::Real, theta::Real, sigma::Real; dt::Real=1.0, check_args::Bo
     p = promote(float(kappa), float(theta), float(sigma), float(dt))
     return CIR{eltype(p)}(p...)
 end
+
+CIR(; kappa::Real=1.0, theta::Real=1.0, sigma::Real=1.0, kwargs...) =
+    CIR(kappa, theta, sigma; kwargs...)
 
 params(k::CIR) = (k.kappa, k.theta, k.sigma, k.dt)
 partype(::CIR{T}) where {T} = T
