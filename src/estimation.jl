@@ -94,6 +94,77 @@ function loglikelihood(kernel::AbstractMarkovKernel{Univariate}, paths::Abstract
     return ℓ
 end
 
+# ---- observations with gaps -------------------------------------------------------
+"""
+    loglikelihood(kernel, times, path)
+    loglikelihood(kernel, times, paths)
+
+Log-likelihood of observations taken at the time steps `times`, conditional on the first
+one: `path[i]` is the state at step `times[i]`. The steps are strictly increasing integers,
+in units of the model's `dt`, and they may skip values: a gap of `s` steps uses the exact
+`s`-step law. For a matrix `(time, scenario)`, all paths are observed at the same `times`.
+
+A kernel without an exact `s`-step law only accepts consecutive steps.
+
+```julia
+times = [0, 1, 2, 5, 6]                  # nothing observed at steps 3 and 4
+loglikelihood(CIR(1.5, 0.04, 0.3; dt=1/252), times, [0.05, 0.051, 0.049, 0.046, 0.047])
+```
+"""
+function loglikelihood(kernel::AbstractMarkovKernel{Univariate},
+                       times::AbstractVector{<:Integer}, paths::AbstractVecOrMat{<:Real})
+    _checktimes(times, paths)
+    ℓ = 0.0
+    for x in _columns(paths)
+        for i in 1:length(x)-1
+            t, s = times[begin+i-1], times[begin+i] - times[begin+i-1]
+            ℓ += transition_logpdf(kernel, t, x[begin+i-1], x[begin+i], s)
+            ℓ == -Inf && return ℓ
+        end
+    end
+    return ℓ
+end
+
+function _checktimes(times, paths)
+    length(times) == size(paths, 1) || throw(DimensionMismatch(
+        "$(length(times)) times for $(size(paths, 1)) observations"))
+    length(times) >= 2 || throw(ArgumentError("a path needs at least 2 observations"))
+    all(i -> times[i] > times[i-1], firstindex(times)+1:lastindex(times)) ||
+        throw(ArgumentError("`times` must be strictly increasing"))
+    return nothing
+end
+
+# observations and their time steps as one object, for the code that optimises
+struct _Gapped{T<:AbstractVector{<:Integer},P<:AbstractVecOrMat{<:Real}}
+    times::T
+    paths::P
+    function _Gapped(times, paths)
+        _checktimes(times, paths)
+        return new{typeof(times),typeof(paths)}(times, paths)
+    end
+end
+
+loglikelihood(kernel::AbstractMarkovKernel{Univariate}, data::_Gapped) =
+    loglikelihood(kernel, data.times, data.paths)
+
+# `initial_model` assumes one step between observations: it is given the average gap
+# as time step, and the parameters found are put on the model's own time step
+function _gappedstart(::Type{K}, data::_Gapped; kwargs...) where {K}
+    model = initial_model(K, data.paths; kwargs...)
+    gap = (last(data.times) - first(data.times)) / (length(data.times) - 1)
+    (gap > 1 && hasproperty(model, :dt)) || return model
+    coarse = initial_model(K, data.paths; kwargs..., dt=gap * model.dt)
+    names = _paramnames(model)
+    return _with(model, NamedTuple{names}(params(coarse)[1:length(names)]))
+end
+
+function _datastart(kernel::AbstractMarkovKernel, data::_Gapped)
+    T = typeof(kernel)
+    hasproperty(kernel, :dt) &&
+        hasmethod(initial_model, Tuple{Type{T},typeof(data.paths)}) || return nothing
+    return _gappedstart(T, data; dt=kernel.dt)
+end
+
 # ---- optimisation ----------------------------------------------------------------
 # the real method lives in ext/MarkovKernelsOptimExt.jl
 _minimize(f, q0, optimizer) =
@@ -151,7 +222,8 @@ path. Returns the fitted kernel. Requires `using Optim`.
 If a fit started from a given kernel runs a parameter to the edge of its domain, the
 data-based start is tried as well, and a warning is issued if the parameter stays there.
 
-`FiniteStateMarkovChain` takes `nstates` (default: the largest observed state) instead of `dt`.
+`FiniteStateMarkovChain` takes `nstates` (default: the largest observed state) instead of
+`dt`, and `ContinuousTimeMarkovChain` takes both.
 
 ```julia
 using Optim
@@ -161,21 +233,26 @@ params(model)        # (kappa, theta, sigma, dt)
 """
 function fit_mle(init::AbstractMarkovKernel, paths::AbstractVecOrMat{<:Real};
                  fixed::NamedTuple=(;), optimizer=nothing)
+    return _fit_mle(init, paths; fixed, optimizer)
+end
+
+# `data` is anything `loglikelihood(kernel, data)` accepts
+function _fit_mle(init::AbstractMarkovKernel, data; fixed::NamedTuple, optimizer)
     start = _with(init, fixed)
-    isfinite(loglikelihood(start, paths)) ||
+    isfinite(loglikelihood(start, data)) ||
         throw(ArgumentError("the log-likelihood is not finite under the starting model: an " *
                             "observation is impossible, or has infinite density (CIR at 0)"))
     q = to_unconstrained(start)
     free = _free(start, q, fixed)
-    best = _maximise(start, paths, q, free, optimizer)
+    best = _maximise(start, data, q, free, optimizer)
 
     # a poor start can drive a parameter to the edge of its domain, where the likelihood
     # is flat: then also fit from the data-based start and keep the better of the two
     atedge(q) = any(i -> _atedge(start, q, i), free)
     if atedge(best.q)
-        data = _datastart(start, paths)
-        if data !== nothing
-            retry = _maximise(start, paths, to_unconstrained(_with(data, fixed)), free, optimizer)
+        other = _datastart(start, data)
+        if other !== nothing
+            retry = _maximise(start, data, to_unconstrained(_with(other, fixed)), free, optimizer)
             retry.loglik > best.loglik && (best = retry)
         end
         atedge(best.q) && @warn(
@@ -191,12 +268,38 @@ fit_mle(::Type{K}, paths::AbstractVecOrMat{<:Real};
     fit_mle(initial_model(K, paths; kwargs...), paths; fixed, optimizer)
 
 """
+    fit_mle(K, times, paths; dt=1.0, fixed=(;), optimizer=nothing)
+    fit_mle(initial_kernel, times, paths; fixed=(;), optimizer=nothing)
+
+Maximum likelihood fit to observations with gaps: `paths[i]` is the state at step
+`times[i]`, counted in units of `dt`. See [`loglikelihood`](@ref) with `times`.
+
+```julia
+# daily data with missing days: step = number of days since the first observation
+times = Dates.value.(dates .- first(dates))
+model = fit_mle(CIR, times, rates; dt=1/365)
+```
+"""
+fit_mle(init::AbstractMarkovKernel, times::AbstractVector{<:Integer},
+        paths::AbstractVecOrMat{<:Real}; fixed::NamedTuple=(;), optimizer=nothing) =
+    _fit_mle(init, _Gapped(times, paths); fixed, optimizer)
+
+function fit_mle(::Type{K}, times::AbstractVector{<:Integer}, paths::AbstractVecOrMat{<:Real};
+                 fixed::NamedTuple=(;), optimizer=nothing,
+                 kwargs...) where {K<:AbstractMarkovKernel}
+    data = _Gapped(times, paths)
+    return _fit_mle(_gappedstart(K, data; kwargs...), data; fixed, optimizer)
+end
+
+"""
     fit(K, paths; kwargs...)
 
 Fit a kernel of type `K` to `paths`. Currently the same as [`fit_mle`](@ref).
 """
 fit(::Type{K}, paths::AbstractVecOrMat{<:Real}; kwargs...) where {K<:AbstractMarkovKernel} =
     fit_mle(K, paths; kwargs...)
+fit(::Type{K}, times::AbstractVector{<:Integer}, paths::AbstractVecOrMat{<:Real};
+    kwargs...) where {K<:AbstractMarkovKernel} = fit_mle(K, times, paths; kwargs...)
 
 # ---- profile likelihood ------------------------------------------------------------
 """

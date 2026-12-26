@@ -8,7 +8,7 @@ module MarkovKernels
 
 using Distributions
 using Distributions: @check_args, cdf_int, ccdf_int, logcdf_int, logccdf_int
-using LinearAlgebra: Symmetric, cholesky, issuccess, dot
+using LinearAlgebra: Symmetric, cholesky, issuccess, dot, I, diagind
 using Logging: NullLogger, with_logger
 using Printf: @sprintf
 using Random: AbstractRNG, default_rng
@@ -32,13 +32,15 @@ export AbstractMarkovKernel, AbstractExactMarkovKernel,
     # inference on a fitted model
     fit_summary, FitSummary, coef, coefnames, coeftable, confint, stderror, vcov,
     aic, aicc, bic, dof, nobs,
+    # model comparison
+    compare_models, ModelComparison,
     # model checking
     pit, pit_test, PITTest, mean_reversion_test,
     # models
     BrownianMotion, GeometricBrownianMotion, OrnsteinUhlenbeck, CIR,
     ThreeHalves, RadialOrnsteinUhlenbeck,
-    PoissonCountingProcess, FiniteStateMarkovChain,
-    transition_matrix, nstates, transition_probabilities,
+    PoissonCountingProcess, FiniteStateMarkovChain, ContinuousTimeMarkovChain,
+    transition_matrix, nstates, transition_probabilities, generator,
     # distributions used as transition laws
     ShiftedPoisson, ScaledNoncentralChisq, InverseScaledNoncentralChisq,
     ScaledNoncentralChi
@@ -51,6 +53,7 @@ include("estimation.jl")
 include("diagnostics.jl")
 
 include("distributions/shiftedpoisson.jl")
+include("distributions/noncentralchisq.jl")
 include("distributions/scalednoncentralchisq.jl")
 include("distributions/inversescalednoncentralchisq.jl")
 include("distributions/scalednoncentralchi.jl")
@@ -63,8 +66,10 @@ include("models/diffusion/three_halves.jl")
 include("models/diffusion/radial_ornstein_uhlenbeck.jl")
 include("models/discrete/poisson_counting_process.jl")
 include("models/discrete/finite_state_markov_chain.jl")
+include("models/discrete/continuous_time_markov_chain.jl")
 
-include("inference.jl")      # last: it has a method specific to the finite-state chain
+include("inference.jl")      # after the models: methods specific to the chains
+include("comparison.jl")
 include("show.jl")
 
 end # module

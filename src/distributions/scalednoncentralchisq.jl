@@ -145,28 +145,28 @@ function logpdf(d::ScaledNoncentralChisq, x::Real)
 end
 
 cdf(d::ScaledNoncentralChisq, x::Real) =
-    cdf(_base_distribution(d), x / d.scale)
+    _ncx2cdf(_base_distribution(d), x / d.scale)
 
 ccdf(d::ScaledNoncentralChisq, x::Real) =
-    ccdf(_base_distribution(d), x / d.scale)
+    _ncx2ccdf(_base_distribution(d), x / d.scale)
 
 logcdf(d::ScaledNoncentralChisq, x::Real) =
-    logcdf(_base_distribution(d), x / d.scale)
+    _ncx2logcdf(_base_distribution(d), x / d.scale)
 
 logccdf(d::ScaledNoncentralChisq, x::Real) =
-    logccdf(_base_distribution(d), x / d.scale)
+    _ncx2logccdf(_base_distribution(d), x / d.scale)
 
 quantile(d::ScaledNoncentralChisq, q::Real) =
-    d.scale * quantile(_base_distribution(d), q)
+    d.scale * _ncx2quantile(_base_distribution(d), q)
 
 cquantile(d::ScaledNoncentralChisq, q::Real) =
-    d.scale * cquantile(_base_distribution(d), q)
+    d.scale * _ncx2cquantile(_base_distribution(d), q)
 
 invlogcdf(d::ScaledNoncentralChisq, lq::Real) =
-    d.scale * invlogcdf(_base_distribution(d), lq)
+    d.scale * _ncx2invlogcdf(_base_distribution(d), lq)
 
 invlogccdf(d::ScaledNoncentralChisq, lq::Real) =
-    d.scale * invlogccdf(_base_distribution(d), lq)
+    d.scale * _ncx2invlogccdf(_base_distribution(d), lq)
 
 #### Sampling
 

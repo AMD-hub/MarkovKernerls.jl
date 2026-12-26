@@ -55,6 +55,31 @@ fit_mle(CIR, obs; dt=1/252, fixed=(kappa=1.5,))
 Pass a matrix `(time, scenario)` to pool several paths. See `examples/fit_cir.jl`, and
 the documentation for how precise these estimates are.
 
+Observations with gaps, such as missing days, take the time step of each observation:
+
+```julia
+times = [t for t in 0:252 if t % 10 != 3]   # in units of dt; one step in ten is missing
+x = obs[times .+ 1]
+loglikelihood(model, times, x)
+fit_mle(CIR, times, x; dt=1/252)
+```
+
+A continuous-time chain is observed at discrete times, and `fit_mle` estimates its jump
+rates:
+
+```julia
+chain = ContinuousTimeMarkovChain([-0.5 0.5; 2.0 -2.0]; dt=0.1)
+states = rand(ForwardLaw(chain, 0, 1, 1:5_000))
+generator(fit_mle(ContinuousTimeMarkovChain, states; dt=0.1))
+```
+
+## Comparing models
+
+```julia
+models = [fit_mle(K, obs; dt=1/252) for K in (OrnsteinUhlenbeck, CIR, ThreeHalves)]
+compare_models(models, obs)                 # log-likelihood, AIC and BIC, best first
+```
+
 ## Standard errors and p-values
 
 `fit_summary` prints estimates, standard errors, p-values, confidence intervals, AIC and
@@ -96,6 +121,7 @@ See `examples/check_model.jl`.
 | `RadialOrnsteinUhlenbeck` | nonnegative | scaled noncentral chi |
 | `PoissonCountingProcess` | count | shifted Poisson |
 | `FiniteStateMarkovChain` | `1:m` | Categorical |
+| `ContinuousTimeMarkovChain` | `1:m` | Categorical, from `exp(Q * dt)` |
 
 ## Development
 

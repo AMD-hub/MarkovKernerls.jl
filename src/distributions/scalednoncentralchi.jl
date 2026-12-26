@@ -62,22 +62,22 @@ end
 pdf(d::ScaledNoncentralChi, x::Real) = exp(logpdf(d, x))
 
 cdf(d::ScaledNoncentralChi, x::Real) =
-    x <= 0 ? zero(d.scale) : cdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? zero(d.scale) : _ncx2cdf(_base_distribution(d), _tobase(d, x))
 ccdf(d::ScaledNoncentralChi, x::Real) =
-    x <= 0 ? one(d.scale) : ccdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? one(d.scale) : _ncx2ccdf(_base_distribution(d), _tobase(d, x))
 logcdf(d::ScaledNoncentralChi, x::Real) =
-    x <= 0 ? oftype(d.scale, -Inf) : logcdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? oftype(d.scale, -Inf) : _ncx2logcdf(_base_distribution(d), _tobase(d, x))
 logccdf(d::ScaledNoncentralChi, x::Real) =
-    x <= 0 ? zero(d.scale) : logccdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? zero(d.scale) : _ncx2logccdf(_base_distribution(d), _tobase(d, x))
 
 quantile(d::ScaledNoncentralChi, q::Real) =
-    d.scale * sqrt(quantile(_base_distribution(d), q))
+    d.scale * sqrt(_ncx2quantile(_base_distribution(d), q))
 cquantile(d::ScaledNoncentralChi, q::Real) =
-    d.scale * sqrt(cquantile(_base_distribution(d), q))
+    d.scale * sqrt(_ncx2cquantile(_base_distribution(d), q))
 invlogcdf(d::ScaledNoncentralChi, lq::Real) =
-    d.scale * sqrt(invlogcdf(_base_distribution(d), lq))
+    d.scale * sqrt(_ncx2invlogcdf(_base_distribution(d), lq))
 invlogccdf(d::ScaledNoncentralChi, lq::Real) =
-    d.scale * sqrt(invlogccdf(_base_distribution(d), lq))
+    d.scale * sqrt(_ncx2invlogccdf(_base_distribution(d), lq))
 
 #### Sampling
 

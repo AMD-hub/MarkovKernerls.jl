@@ -71,22 +71,22 @@ pdf(d::InverseScaledNoncentralChisq, x::Real) = exp(logpdf(d, x))
 
 # X = 1/(cY) is decreasing in Y, so the two tails swap
 cdf(d::InverseScaledNoncentralChisq, x::Real) =
-    x <= 0 ? zero(d.scale) : ccdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? zero(d.scale) : _ncx2ccdf(_base_distribution(d), _tobase(d, x))
 ccdf(d::InverseScaledNoncentralChisq, x::Real) =
-    x <= 0 ? one(d.scale) : cdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? one(d.scale) : _ncx2cdf(_base_distribution(d), _tobase(d, x))
 logcdf(d::InverseScaledNoncentralChisq, x::Real) =
-    x <= 0 ? oftype(d.scale, -Inf) : logccdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? oftype(d.scale, -Inf) : _ncx2logccdf(_base_distribution(d), _tobase(d, x))
 logccdf(d::InverseScaledNoncentralChisq, x::Real) =
-    x <= 0 ? zero(d.scale) : logcdf(_base_distribution(d), _tobase(d, x))
+    x <= 0 ? zero(d.scale) : _ncx2logcdf(_base_distribution(d), _tobase(d, x))
 
 quantile(d::InverseScaledNoncentralChisq, q::Real) =
-    inv(d.scale * cquantile(_base_distribution(d), q))
+    inv(d.scale * _ncx2cquantile(_base_distribution(d), q))
 cquantile(d::InverseScaledNoncentralChisq, q::Real) =
-    inv(d.scale * quantile(_base_distribution(d), q))
+    inv(d.scale * _ncx2quantile(_base_distribution(d), q))
 invlogcdf(d::InverseScaledNoncentralChisq, lq::Real) =
-    inv(d.scale * invlogccdf(_base_distribution(d), lq))
+    inv(d.scale * _ncx2invlogccdf(_base_distribution(d), lq))
 invlogccdf(d::InverseScaledNoncentralChisq, lq::Real) =
-    inv(d.scale * invlogcdf(_base_distribution(d), lq))
+    inv(d.scale * _ncx2invlogcdf(_base_distribution(d), lq))
 
 #### Sampling
 

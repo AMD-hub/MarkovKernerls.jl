@@ -17,4 +17,4 @@ Distributions.logpdf(::ForwardLaw, ::Any)
 - Automatic differentiation of the log-likelihood should work for the Normal and
   LogNormal models, but not for `CIR`, whose density is computed by the Rmath C library.
 - A trajectory with gaps larger than 1 in `FiniteStateMarkovChain` recomputes `P^s`
-  at every gap.
+  at every gap, and in `ContinuousTimeMarkovChain` the matrix exponential.

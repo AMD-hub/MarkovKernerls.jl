@@ -16,6 +16,8 @@ RadialOrnsteinUhlenbeck
 ```@docs
 PoissonCountingProcess
 FiniteStateMarkovChain
+ContinuousTimeMarkovChain
+generator
 transition_matrix
 nstates
 transition_probabilities

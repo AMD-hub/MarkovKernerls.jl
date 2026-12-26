@@ -31,6 +31,9 @@ function _modelparams(kernel::AbstractMarkovKernel)
     return NamedTuple{names}(map(name -> getfield(kernel, name), names))
 end
 
+# the stored one-step matrix is not a parameter
+_modelparams(chain::ContinuousTimeMarkovChain) = (; Q=chain.Q)
+
 function show(io::IO, kernel::AbstractMarkovKernel)
     print(io, nameof(typeof(kernel)), '(')
     _showargs(io, values(_modelparams(kernel)))
@@ -60,6 +63,14 @@ function show(io::IO, ::MIME"text/plain", chain::FiniteStateMarkovChain)
     print(io, "FiniteStateMarkovChain kernel\nStates: 1:", nstates(chain),
           "\nTransition matrix P:\n")
     Base.print_matrix(IOContext(io, :limit => true, :compact => true), chain.P, "  ")
+end
+
+function show(io::IO, ::MIME"text/plain", chain::ContinuousTimeMarkovChain)
+    print(io, "ContinuousTimeMarkovChain kernel\nStates: 1:", nstates(chain),
+          "\nGenerator Q:\n")
+    Base.print_matrix(IOContext(io, :limit => true, :compact => true), chain.Q, "  ")
+    print(io, "\nTime step:")
+    _showfields(io, (; dt=chain.dt))
 end
 
 # ---- forward law -------------------------------------------------------------------
@@ -117,4 +128,30 @@ function show(io::IO, ::MIME"text/plain", r::PITTest)
     end
     println(io, "---\nSignif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1")
     print(io, "A small p-value is evidence against the model.")
+end
+
+# ---- model comparison --------------------------------------------------------------
+function show(io::IO, c::ModelComparison)
+    print(io, "ModelComparison(")
+    join(io, (nameof(typeof(m)) for m in c.models), ", ")
+    print(io, "; by=:", c.by, ')')
+end
+
+function show(io::IO, ::MIME"text/plain", c::ModelComparison)
+    n = length(c.models)
+    println(io, "Comparison of ", n, n == 1 ? " model, " : " models, ", c.nobs,
+            " transitions, sorted by ", uppercase(string(c.by)), "\n")
+    a, b = aic(c), bic(c)
+    fixed2(x) = @sprintf("%.2f", x)
+    header = ["Model", "df", "Log-likelihood", "AIC", "ΔAIC", "BIC", "ΔBIC"]
+    rows = [[string(nameof(typeof(c.models[i]))), string(c.dof[i]), fixed2(c.loglik[i]),
+             fixed2(a[i]), fixed2(_delta(a)[i]), fixed2(b[i]), fixed2(_delta(b)[i])]
+            for i in 1:n]
+    width = [maximum(textwidth, [header[j]; [r[j] for r in rows]]) for j in eachindex(header)]
+    for (k, row) in enumerate([[header]; rows])
+        cells = [j == 1 ? rpad(row[j], width[j]) : lpad(row[j], width[j])
+                 for j in eachindex(row)]
+        k > 1 && print(io, '\n')
+        print(io, rstrip(join(cells, "  ")))
+    end
 end

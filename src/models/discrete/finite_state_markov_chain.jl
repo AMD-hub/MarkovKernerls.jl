@@ -71,11 +71,14 @@ end
 _isvalid(::FiniteStateMarkovChain, q) = all(isfinite, q)
 
 # same value as the generic method, read directly from `P` (no allocation per step)
-function loglikelihood(chain::FiniteStateMarkovChain, paths::AbstractVecOrMat{<:Integer})
+loglikelihood(chain::FiniteStateMarkovChain, paths::AbstractVecOrMat{<:Integer}) =
+    _chainloglikelihood(chain.P, paths)
+
+function _chainloglikelihood(P::Matrix{Float64}, paths)
     size(paths, 1) >= 2 || throw(ArgumentError("a path needs at least 2 observations"))
     ℓ = 0.0
     for x in _columns(paths), i in 1:length(x)-1
-        ℓ += log(chain.P[x[begin+i-1], x[begin+i]])
+        ℓ += log(P[x[begin+i-1], x[begin+i]])
     end
     return ℓ
 end

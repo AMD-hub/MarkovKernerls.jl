@@ -29,6 +29,35 @@ function _derivatives(f, q::Vector{Float64})
     return g, H
 end
 
+_warnedge() = @warn(
+    "a parameter is at the edge of its domain: it gets no standard error, and the " *
+    "other standard errors treat it as known")
+
+# fill the block `inner` of `V` with the covariance of the estimates, from the observed
+# information in the entries `inner` of the unconstrained vector `q`. `J` holds the
+# derivative of each of these parameters with respect to its entry (delta method)
+function _observedvcov!(V, model, paths, q, inner, J)
+    isempty(inner) && return V
+    full = copy(q)
+    ℓ(v) = (full[inner] = v; loglikelihood(from_unconstrained(model, full), paths))
+    g, H = _derivatives(ℓ, q[inner])
+    C = cholesky(Symmetric(-H); check=false)
+    if all(isfinite, H) && issuccess(C)
+        Vq = inv(C)
+        # distance to the maximum, measured in standard errors
+        distance = sqrt(max(dot(g, Vq * g), 0.0))
+        distance > 0.2 && @warn(
+            "the model is not at the maximum of the likelihood for these data: " *
+            "standard errors and p-values assume a maximum likelihood fit " *
+            "(with the same `fixed`)", distance)
+        V[inner, inner] = J .* Vq .* J'
+    else
+        @warn "the log-likelihood is not curved downwards here: no standard errors " *
+              "(not a maximum, or the data do not identify the parameters)"
+    end
+    return V
+end
+
 # ---- what each kernel contributes --------------------------------------------------
 # names, estimates and domains of the parameters, which of them are fixed, their
 # covariance matrix (NaN where it is not available) and the number of estimated ones
@@ -45,29 +74,9 @@ function _inference(model::AbstractMarkovKernel, paths; fixed::NamedTuple=(;))
 
     V = fill(NaN, length(names), length(names))
     inner = [i for i in free if !_atedge(model, q, i)]
-    length(inner) < length(free) && @warn(
-        "a parameter is at the edge of its domain: it gets no standard error, and the " *
-        "other standard errors treat it as known")
-    if !isempty(inner)
-        full = copy(q)
-        ℓ(v) = (full[inner] = v; loglikelihood(from_unconstrained(model, full), paths))
-        g, H = _derivatives(ℓ, q[inner])
-        C = cholesky(Symmetric(-H); check=false)
-        if all(isfinite, H) && issuccess(C)
-            Vq = inv(C)
-            # distance to the maximum, measured in standard errors
-            distance = sqrt(max(dot(g, Vq * g), 0.0))
-            distance > 0.2 && @warn(
-                "the model is not at the maximum of the likelihood for these data: " *
-                "standard errors and p-values assume a maximum likelihood fit " *
-                "(with the same `fixed`)", distance)
-            J = [domains[i] === :positive ? estimate[i] : 1.0 for i in inner]
-            V[inner, inner] = J .* Vq .* J'
-        else
-            @warn "the log-likelihood is not curved downwards here: no standard errors " *
-                  "(not a maximum, or the data do not identify the parameters)"
-        end
-    end
+    length(inner) < length(free) && _warnedge()
+    _observedvcov!(V, model, paths, q, inner,
+                   [domains[i] === :positive ? estimate[i] : 1.0 for i in inner])
     isfixed = [!(i in free) for i in eachindex(names)]
     return (names=string.(names), estimate=estimate, domains=domains, isfixed=isfixed,
             vcov=V, dof=length(free))
@@ -101,6 +110,26 @@ function _inference(chain::FiniteStateMarkovChain, paths; fixed::NamedTuple=(;))
             estimate=[P[i, j] for i in 1:m for j in 1:m],
             domains=fill(:probability, m^2), isfixed=fill(false, m^2), vcov=V,
             dof=m * (m - 1))
+end
+
+# the generator has no closed form: numerical information in the off-diagonal rates
+function _inference(chain::ContinuousTimeMarkovChain, paths; fixed::NamedTuple=(;))
+    isempty(fixed) || throw(ArgumentError("`fixed` is not available for a ContinuousTimeMarkovChain"))
+    m = nstates(chain)
+    rates = _offdiagonal(m)
+    estimate = Float64[chain.Q[i, j] for (i, j) in rates]
+    visits = zeros(Int, m)
+    for x in _columns(paths), i in 1:length(x)-1
+        visits[x[begin+i-1]] += 1
+    end
+    # a rate that would give almost no jump over the whole data is at zero
+    inner = [k for (k, (i, _)) in enumerate(rates) if estimate[k] * chain.dt * visits[i] > 0.01]
+    length(inner) < length(rates) && _warnedge()
+    V = fill(NaN, length(rates), length(rates))
+    _observedvcov!(V, chain, paths, to_unconstrained(chain), inner, estimate[inner])
+    return (names=["Q[$i,$j]" for (i, j) in rates], estimate=estimate,
+            domains=fill(:positive, length(rates)), isfixed=fill(false, length(rates)),
+            vcov=V, dof=length(rates))
 end
 
 # ---- the summary ---------------------------------------------------------------------
@@ -259,8 +288,8 @@ function fit_summary(model::AbstractMarkovKernel{Univariate}, paths::AbstractVec
                      nboot::Integer=0, optimizer=nothing, rng::AbstractRNG=default_rng())
     0 < level < 1 || throw(ArgumentError("`level` must be in (0, 1)"))
     nboot == 0 || nboot >= 19 || throw(ArgumentError("`nboot` must be 0 or at least 19"))
-    nboot == 0 || !(model isa FiniteStateMarkovChain) || throw(ArgumentError(
-        "`nboot` is not available for a FiniteStateMarkovChain"))
+    nboot == 0 || !(model isa Union{FiniteStateMarkovChain,ContinuousTimeMarkovChain}) ||
+        throw(ArgumentError("`nboot` is not available for a $(nameof(typeof(model)))"))
     loglik = loglikelihood(model, paths)
     isfinite(loglik) || throw(ArgumentError("the log-likelihood is not finite for these data"))
     info = _inference(model, paths; fixed)
@@ -340,6 +369,27 @@ end
 function bic(model::AbstractMarkovKernel, paths::AbstractVecOrMat{<:Real}; fixed::NamedTuple=(;))
     n = (size(paths, 1) - 1) * size(paths, 2)
     return _dof(model, fixed) * log(n) - 2 * loglikelihood(model, paths)
+end
+
+"""
+    aic(model, times, paths; fixed=(;))
+    aicc(model, times, paths; fixed=(;))
+    bic(model, times, paths; fixed=(;))
+
+The information criteria for observations with gaps, see [`loglikelihood`](@ref).
+"""
+aic(model::AbstractMarkovKernel, times::AbstractVector{<:Integer},
+    paths::AbstractVecOrMat{<:Real}; fixed::NamedTuple=(;)) =
+    2 * _dof(model, fixed) - 2 * loglikelihood(model, times, paths)
+function aicc(model::AbstractMarkovKernel, times::AbstractVector{<:Integer},
+              paths::AbstractVecOrMat{<:Real}; fixed::NamedTuple=(;))
+    k, n = _dof(model, fixed), (size(paths, 1) - 1) * size(paths, 2)
+    return aic(model, times, paths; fixed) + 2k * (k + 1) / (n - k - 1)
+end
+function bic(model::AbstractMarkovKernel, times::AbstractVector{<:Integer},
+             paths::AbstractVecOrMat{<:Real}; fixed::NamedTuple=(;))
+    n = (size(paths, 1) - 1) * size(paths, 2)
+    return _dof(model, fixed) * log(n) - 2 * loglikelihood(model, times, paths)
 end
 
 # number of estimated parameters

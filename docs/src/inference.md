@@ -38,6 +38,10 @@ The information criteria, with ``k`` estimated parameters and ``n`` transitions,
 \mathrm{AIC} = 2k - 2\ell(\hat\theta), \qquad \mathrm{BIC} = k \log n - 2\ell(\hat\theta).
 ```
 
+For `ContinuousTimeMarkovChain` the parameters are the jump rates `Q[i,j]`, `j ≠ i`. A
+rate estimated at zero is at the edge of its domain and gets no standard error. `fixed`
+and `nboot` are not available for the two finite-state chains.
+
 ## Which hypotheses have a p-value
 
 A parameter that can take any sign (`mu`, `theta` of Ornstein-Uhlenbeck) is tested
@@ -69,9 +73,20 @@ interval of `theta` is too narrow on short histories: on 2 years of data, the bo
 To test `kappa = 0` in data with constant volatility, use
 [`mean_reversion_test`](@ref), a Dickey-Fuller test.
 
+## Comparing models
+
+[`compare_models`](@ref) puts the log-likelihood, AIC and BIC of fitted models side by
+side, with their differences to the best one.
+
+```julia
+models = [fit_mle(K, path; dt=1/252) for K in (OrnsteinUhlenbeck, CIR, ThreeHalves)]
+compare_models(models, path)
+compare_models(models, path; by=:bic)
+```
+
 ## API
 
 ```@autodocs
 Modules = [MarkovKernels]
-Pages = ["inference.jl"]
+Pages = ["inference.jl", "comparison.jl"]
 ```

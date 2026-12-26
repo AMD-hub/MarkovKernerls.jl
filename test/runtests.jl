@@ -14,6 +14,7 @@ const tests = [
     "transition",
     "forwardlaw",
     "distributions/shiftedpoisson",
+    "distributions/noncentralchisq",
     "distributions/scalednoncentralchisq",
     "distributions/inversescalednoncentralchisq",
     "distributions/scalednoncentralchi",
@@ -25,9 +26,12 @@ const tests = [
     "models/radial_ornstein_uhlenbeck",
     "models/poisson_counting_process",
     "models/finite_state_markov_chain",
+    "models/continuous_time_markov_chain",
     "estimation",
     "diagnostics",
     "inference",
+    "gaps",
+    "comparison",
     "show",
 ]
 
