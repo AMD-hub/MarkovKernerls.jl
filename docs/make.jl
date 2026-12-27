@@ -8,11 +8,11 @@ makedocs(;
     sitename="MarkovKernels.jl",
     modules=[MarkovKernels],
     authors="Ahmed EL YOUSEFI",
-    repo=Documenter.Remotes.GitHub("AMD-hub", "MarkovKernels.jl"),
+    repo=Documenter.Remotes.GitHub("AMD-hub", "MarkovKernerls.jl"),
     format=Documenter.HTML(;
         prettyurls=get(ENV, "CI", "false") == "true",
         edit_link="main",
-        canonical="https://AMD-hub.github.io/MarkovKernels.jl",
+        canonical="https://AMD-hub.github.io/MarkovKernerls.jl",
     ),
     pages=[
         "Home" => "index.md",
@@ -27,4 +27,4 @@ makedocs(;
     checkdocs=:exports,
 )
 
-deploydocs(; repo="github.com/AMD-hub/MarkovKernels.jl", devbranch="main")
+deploydocs(; repo="github.com/AMD-hub/MarkovKernerls.jl", devbranch="main")

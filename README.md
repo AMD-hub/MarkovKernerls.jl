@@ -1,7 +1,7 @@
 # MarkovKernels.jl
 
-[![CI](https://github.com/AMD-hub/MarkovKernels.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/AMD-hub/MarkovKernels.jl/actions/workflows/CI.yml)
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://AMD-hub.github.io/MarkovKernels.jl/dev/)
+[![CI](https://github.com/AMD-hub/MarkovKernerls.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/AMD-hub/MarkovKernerls.jl/actions/workflows/CI.yml)
+[![Docs](https://img.shields.io/badge/docs-source-blue.svg)](docs/src)
 
 Markov kernels on top of [Distributions.jl](https://github.com/JuliaStats/Distributions.jl):
 a kernel returns the conditional law of a future state as a distribution, and
@@ -13,7 +13,7 @@ The package is not registered yet.
 
 ```julia
 using Pkg
-Pkg.add(url="https://github.com/AMD-hub/MarkovKernels.jl")
+Pkg.add(url="https://github.com/AMD-hub/MarkovKernerls.jl")
 ```
 
 ## Example
