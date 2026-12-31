@@ -52,16 +52,27 @@ normal approximation does not hold. A positive value can still be tested, for ex
 
 ## How far to trust them
 
-Proportion of rejections of a true value at the 5 % level, on simulated daily data:
+Proportion of rejections of a true value at the 5 % level, on simulated daily data. "Interval"
+is how often the large-sample 95 % interval misses the true value:
 
-| Hypothesis | History | Large-sample | `nboot=99` |
-|---|---|---|---|
-| GBM `mu` | 2 years | 6 % | |
-| OU `sigma` | 2 years | 6 % | |
-| OU `kappa` | 10 years | 7 % | |
-| OU `theta` | 10 years | 11 % | 1 % |
-| OU `theta` | 2 years | 27–32 % | 9 % |
-| CIR `theta` | 10 years | 18 % | |
+| Hypothesis | History | Large-sample p-value | Interval | `nboot=99` |
+|---|---|---|---|---|
+| GBM `mu` | 2 years | 5 % | 5 % | |
+| OU `sigma` | 2 years | 5 % | 4 % | |
+| OU `kappa` | 10 years | 6 % | 13 % | |
+| OU `kappa` | 2 years | 14 % | 38 % | |
+| OU `theta` | 10 years | 10 % | 10 % | 1 % |
+| OU `theta` | 2 years | 28 % | 28 % | 9 % |
+| CIR `kappa` | 10 years | 7 % | 14 % | |
+| CIR `theta` | 10 years | 13 % | 11 % | |
+
+The large-sample columns use 2000 simulations (400 for CIR) of
+`GeometricBrownianMotion(0.08, 0.2)`, `OrnsteinUhlenbeck(2.0, 0.03, 0.01)` started at 0.03
+and `CIR(1.5, 0.04, 0.3)` started at 0.05, with `dt=1/252`.
+
+For a positive parameter the interval is computed on the logarithm and the p-value is not, so
+the two can disagree near the 5 % level. For `kappa` the p-value is the more reliable of the
+two, and the interval is too narrow.
 
 The long-run mean is the hard case: its precision depends on `kappa`, which is itself
 poorly estimated and biased upwards. Use `nboot` for it. Even then, the confidence

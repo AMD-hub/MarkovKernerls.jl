@@ -15,7 +15,7 @@ using Random: AbstractRNG, default_rng
 using StatsBase: CoefTable
 
 # every function we add methods to is imported here, once
-import Base: minimum, maximum, rand, show
+import Base: ==, isequal, hash, minimum, maximum, rand, show
 import Distributions: _rand!, sampler, params, partype, rate,
     pdf, logpdf, cdf, ccdf, logcdf, logccdf,
     quantile, cquantile, invlogcdf, invlogccdf,
@@ -67,6 +67,8 @@ include("models/diffusion/radial_ornstein_uhlenbeck.jl")
 include("models/discrete/poisson_counting_process.jl")
 include("models/discrete/finite_state_markov_chain.jl")
 include("models/discrete/continuous_time_markov_chain.jl")
+include("models/discrete/chains.jl")     # shared by the two finite-state chains
+include("models/checks.jl")
 
 include("inference.jl")      # after the models: methods specific to the chains
 include("comparison.jl")

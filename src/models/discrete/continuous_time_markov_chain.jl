@@ -115,23 +115,6 @@ end
 
 _isvalid(::ContinuousTimeMarkovChain, q) = all(x -> isfinite(x) && abs(x) <= 30, q)
 
-loglikelihood(chain::ContinuousTimeMarkovChain, paths::AbstractVecOrMat{<:Integer}) =
-    _chainloglikelihood(chain.P, paths)
-
-# one matrix exponential for each distinct gap, not one for each observation
-function loglikelihood(chain::ContinuousTimeMarkovChain, times::AbstractVector{<:Integer},
-                       paths::AbstractVecOrMat{<:Integer})
-    _checktimes(times, paths)
-    matrices = Dict{Int,Matrix{Float64}}()
-    ℓ = 0.0
-    for x in _columns(paths), i in 1:length(x)-1
-        s = Int(times[begin+i] - times[begin+i-1])
-        P = get!(() -> _stepmatrix(chain, s), matrices, s)
-        ℓ += log(P[x[begin+i-1], x[begin+i]])
-    end
-    return ℓ
-end
-
 # a rough start: the observed changes of state divided by the time spent in each state
 function initial_model(::Type{ContinuousTimeMarkovChain}, paths::AbstractVecOrMat{<:Integer};
                        dt::Real=1.0, nstates::Integer=maximum(paths))

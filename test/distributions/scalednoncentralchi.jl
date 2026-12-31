@@ -16,4 +16,16 @@
     folded = ScaledNoncentralChi(2.0, 1.0, 4.0)
     @test pdf(folded, 0.0) ≈ pdf(Normal(4.0, 2.0), 0.0) * 2
     @test_throws DomainError ScaledNoncentralChi(1.0, 0.0, 2.0)
+
+    # large noncentrality λ: E = sqrt(λ) (1 + (ν-1)/2λ - ...), Var = 1 - (ν-1)/2λ + O(1/λ²)
+    for λ in (1.0e6, 1.0e8, 1.0e10)
+        big = ScaledNoncentralChi(1.0, 4.0, λ)
+        @test var(big) ≈ 1 - 3 / 2λ rtol = 1e-8
+        @test mean(big) ≈ sqrt(λ) * (1 + 3 / 2λ) rtol = 1e-12
+    end
+    # the direct formula is accurate when the noncentrality is moderate, whatever `dof`
+    for ν in (0.5, 4.0, 150.0, 5000.0), λ in (0.0, 3.0, 300.0)
+        d = ScaledNoncentralChi(2.0, ν, λ)
+        @test var(d) ≈ 4 * (ν + λ) - mean(d)^2 rtol = 1e-7
+    end
 end

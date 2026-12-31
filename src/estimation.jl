@@ -179,6 +179,19 @@ _observed(data::_Gapped) = (_previous(data.paths), _following(data.paths),
 
 _positive(v) = isfinite(v) && v > 0
 
+# ---- checks before a fit ----------------------------------------------------------
+function _checkpaths(paths)
+    size(paths, 1) >= 2 || throw(ArgumentError("a path needs at least 2 observations"))
+    size(paths, 2) >= 1 || throw(ArgumentError("there is no path"))
+    all(isfinite, paths) || throw(ArgumentError(
+        "the observations contain NaN or Inf. For missing observations, remove them and " *
+        "pass the time steps of the others: `fit_mle(K, times, path)`"))
+    return nothing
+end
+
+# data for which the likelihood of `kernel` has no maximum: see src/models/checks.jl
+_checkvariation(kernel::AbstractMarkovKernel, data, fixed) = nothing
+
 # ---- optimisation ----------------------------------------------------------------
 # the real method lives in ext/MarkovKernelsOptimExt.jl
 _minimize(f, q0, optimizer) =
@@ -252,12 +265,14 @@ params(model)        # (kappa, theta, sigma, dt)
 """
 function fit_mle(init::AbstractMarkovKernel, paths::AbstractVecOrMat{<:Real};
                  fixed::NamedTuple=(;), optimizer=nothing)
+    _checkpaths(paths)
     return _fit_mle(init, paths; fixed, optimizer)
 end
 
 # `data` is anything `loglikelihood(kernel, data)` accepts
 function _fit_mle(init::AbstractMarkovKernel, data; fixed::NamedTuple, optimizer)
     start = _with(init, fixed)                               # checks the names in `fixed`
+    _checkvariation(start, data, fixed)
     if optimizer === nothing
         exact = _closedform(start, data, fixed)
         exact !== nothing && isfinite(loglikelihood(exact, data)) && return exact
@@ -286,9 +301,12 @@ function _fit_mle(init::AbstractMarkovKernel, data; fixed::NamedTuple, optimizer
     return from_unconstrained(start, best.q)
 end
 
-fit_mle(::Type{K}, paths::AbstractVecOrMat{<:Real};
-        fixed::NamedTuple=(;), optimizer=nothing, kwargs...) where {K<:AbstractMarkovKernel} =
-    fit_mle(initial_model(K, paths; kwargs...), paths; fixed, optimizer)
+function fit_mle(::Type{K}, paths::AbstractVecOrMat{<:Real};
+                 fixed::NamedTuple=(;), optimizer=nothing,
+                 kwargs...) where {K<:AbstractMarkovKernel}
+    _checkpaths(paths)
+    return fit_mle(initial_model(K, paths; kwargs...), paths; fixed, optimizer)
+end
 
 """
     fit_mle(K, times, paths; dt=1.0, fixed=(;), optimizer=nothing)
@@ -303,13 +321,16 @@ times = Dates.value.(dates .- first(dates))
 model = fit_mle(CIR, times, rates; dt=1/365)
 ```
 """
-fit_mle(init::AbstractMarkovKernel, times::AbstractVector{<:Integer},
-        paths::AbstractVecOrMat{<:Real}; fixed::NamedTuple=(;), optimizer=nothing) =
-    _fit_mle(init, _Gapped(times, paths); fixed, optimizer)
+function fit_mle(init::AbstractMarkovKernel, times::AbstractVector{<:Integer},
+                 paths::AbstractVecOrMat{<:Real}; fixed::NamedTuple=(;), optimizer=nothing)
+    _checkpaths(paths)
+    return _fit_mle(init, _Gapped(times, paths); fixed, optimizer)
+end
 
 function fit_mle(::Type{K}, times::AbstractVector{<:Integer}, paths::AbstractVecOrMat{<:Real};
                  fixed::NamedTuple=(;), optimizer=nothing,
                  kwargs...) where {K<:AbstractMarkovKernel}
+    _checkpaths(paths)
     data = _Gapped(times, paths)
     return _fit_mle(_gappedstart(K, data; kwargs...), data; fixed, optimizer)
 end
