@@ -29,11 +29,13 @@ end
 params(chain::FiniteStateMarkovChain) = (chain.P,)
 partype(::FiniteStateMarkovChain) = Float64
 
+# the `s`-step transition matrix (not a copy when `s == 1`)
+_stepmatrix(chain::FiniteStateMarkovChain, s::Integer) = s == 1 ? chain.P : chain.P^s
+
 function transition(chain::FiniteStateMarkovChain, t::Integer, x::Integer, s::Integer)
     _checkhorizon(s)
-    p = s == 1 ? chain.P[x, :] : (chain.P^s)[x, :]
     # rows were validated at construction, so `Categorical` need not check again
-    return Categorical(p; check_args=false)
+    return Categorical(_stepmatrix(chain, s)[x, :]; check_args=false)
 end
 
 """Return a copy of the chain's one-step transition matrix."""
@@ -69,19 +71,6 @@ function from_unconstrained(chain::FiniteStateMarkovChain, q::AbstractVector)
 end
 
 _isvalid(::FiniteStateMarkovChain, q) = all(isfinite, q)
-
-# same value as the generic method, read directly from `P` (no allocation per step)
-loglikelihood(chain::FiniteStateMarkovChain, paths::AbstractVecOrMat{<:Integer}) =
-    _chainloglikelihood(chain.P, paths)
-
-function _chainloglikelihood(P::Matrix{Float64}, paths)
-    size(paths, 1) >= 2 || throw(ArgumentError("a path needs at least 2 observations"))
-    ℓ = 0.0
-    for x in _columns(paths), i in 1:length(x)-1
-        ℓ += log(P[x[begin+i-1], x[begin+i]])
-    end
-    return ℓ
-end
 
 function initial_model(::Type{FiniteStateMarkovChain}, paths::AbstractVecOrMat{<:Integer};
                        nstates::Integer=maximum(paths))

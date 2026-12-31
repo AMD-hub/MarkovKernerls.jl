@@ -19,3 +19,13 @@ Distributions.Distribution through `transition(kernel, t, xₜ, s)`.
 """
 abstract type AbstractExactMarkovKernel{F<:ArrayLikeVariate,V<:ValueSupport} <:
               AbstractMarkovKernel{F,V} end
+
+# ---- equality ------------------------------------------------------------------
+# field by field, as for distributions: the default `==` compares the identity of the
+# matrices held by the finite-state chains, not their entries
+_allfields(f, a, b) =
+    typeof(a) === typeof(b) && all(i -> f(getfield(a, i), getfield(b, i)), 1:nfields(a))
+==(a::AbstractMarkovKernel, b::AbstractMarkovKernel) = _allfields(==, a, b)
+isequal(a::AbstractMarkovKernel, b::AbstractMarkovKernel) = _allfields(isequal, a, b)
+hash(k::AbstractMarkovKernel, h::UInt) =
+    foldl((h, i) -> hash(getfield(k, i), h), 1:nfields(k); init=hash(typeof(k), h))

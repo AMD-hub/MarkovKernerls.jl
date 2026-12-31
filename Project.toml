@@ -20,7 +20,7 @@ MarkovKernelsOptimExt = "Optim"
 
 [compat]
 Aqua = "0.8"
-Distributions = "0.25"
+Distributions = "0.25.124"
 LinearAlgebra = "<0.0.1, 1"
 Logging = "<0.0.1, 1"
 Optim = "1, 2"

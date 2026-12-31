@@ -41,12 +41,26 @@ _base_distribution(d::ScaledNoncentralChi) =
 _tobase(d::ScaledNoncentralChi, x) = abs2(x / d.scale)
 
 #### Statistics
-# E[sqrt(Y)] is a Poisson(λ/2) mixture of chi means; E[Y] = dof + λ
+# sqrt(Y) is a Poisson(λ/2) mixture of chi laws with m = dof + 2k degrees of freedom. The
+# variance is summed over the mixture: `E[Y] - E[sqrt(Y)]^2` loses all its digits when the
+# noncentrality is large.
+
+# mean and variance of a chi law, by their expansions in 1/m when m is large
+_chimean(m) = m < 200 ? mean(Chi(m; check_args=false)) :
+    sqrt(m) * evalpoly(inv(m), (1, -1/4, 1/32, 5/128, -21/2048))
+_chivar(m) = m < 200 ? m - abs2(_chimean(m)) : evalpoly(inv(m), (1/2, -1/8, -1/16, 5/128))
 
 mean(d::ScaledNoncentralChi) =
-    d.scale * _poissonmean(k -> mean(Chi(d.dof + 2k; check_args=false)), d.noncentrality / 2)
+    d.scale * _poissonmean(k -> _chimean(d.dof + 2k), d.noncentrality / 2)
 
-var(d::ScaledNoncentralChi) = d.scale^2 * (d.dof + d.noncentrality) - abs2(mean(d))
+function var(d::ScaledNoncentralChi)
+    μ = d.noncentrality / 2
+    center = _poissonmean(k -> _chimean(d.dof + 2k), μ)
+    return d.scale^2 * _poissonmean(μ) do k
+        m = d.dof + 2k
+        _chivar(m) + abs2(_chimean(m) - center)
+    end
+end
 
 #### Evaluation
 

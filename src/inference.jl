@@ -266,7 +266,8 @@ log-likelihood, AIC and BIC.
 - `fixed`: the same as in `fit_mle`.
 - `null`: hypothesised values, e.g. `(theta=0.03,)`. By default a parameter that can take
   any sign is tested against 0. A positive parameter has no default test, because 0 is the
-  edge of its domain.
+  edge of its domain. Its interval is computed on the logarithm, to stay
+  positive, and its z value is not: near the 5 % level the two can disagree.
 
 - `nboot`: with 0, p-values and intervals are large-sample (Wald) approximations. With a
   positive number, such as 199, they come from a parametric bootstrap (bootstrap-t),
@@ -295,6 +296,8 @@ function fit_summary(model::AbstractMarkovKernel{Univariate}, paths::AbstractVec
     info = _inference(model, paths; fixed)
     nullvalue = _nullvalues(info.names, info.domains, null)
     se = [sqrt(info.vcov[i, i]) for i in eachindex(info.names)]
+    # not on the logarithm, unlike the intervals of positive parameters: in simulations that
+    # rejects a true `kappa` two to four times as often (docs/src/inference.md)
     z = (info.estimate .- nullvalue) ./ se
     pvalue = [isnan(v) ? NaN : 2 * ccdf(Normal(), abs(v)) for v in z]
     zlevel = quantile(Normal(), (1 + level) / 2)

@@ -29,6 +29,21 @@ jobs:
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
 
+  downgrade:
+    name: Tests, oldest Distributions.jl
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1.10"
+      - uses: julia-actions/cache@v3
+      - name: Use the oldest Distributions.jl allowed in Project.toml
+        run: julia --project=. -e 'using Pkg; Pkg.add(name="Distributions", version="0.25.124"); Pkg.pin("Distributions")'
+      - uses: julia-actions/julia-buildpkg@v1
+      - uses: julia-actions/julia-runtest@v1
+
   docs:
     name: Documentation
     runs-on: ubuntu-latest
